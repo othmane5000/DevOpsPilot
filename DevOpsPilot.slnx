@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="DevOpsPilot.Agent/DevOpsPilot.Agent.csproj" />
+  <Project Path="DevOpsPilot/DevOpsPilot.csproj" />
+</Solution>

@@ -1,0 +1,106 @@
+﻿<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <title>DevOpsPilot</title>
+    <style>
+        body {
+            font-family: Segoe UI, sans-serif;
+            background: #111827;
+            color: #fff;
+            padding: 30px;
+        }
+
+        .card {
+            background: #1f2937;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 12px;
+            font-size: 20px;
+        }
+
+        .alerte {
+            border-left: 6px solid #ef4444;
+        }
+
+        button {
+            margin-left: 15px;
+            padding: 8px 14px;
+            cursor: pointer;
+        }
+
+        p {
+            white-space: pre-wrap;
+            font-size: 16px;
+        }
+    </style>
+</head>
+<body>
+    <h1>DevOpsPilot</h1>
+    <div class="card" id="mesure">En attente…</div>
+    <h2>Incidents</h2>
+    <div id="incidents"></div>
+
+    <script>
+        const diagnostics = {};
+
+        function creerBouton(nom, action) {
+            const b = document.createElement('button');
+            b.textContent = nom;
+            b.onclick = action;
+            return b;
+        }
+
+        async function analyser(id) {
+            diagnostics[id] = 'Analyse en cours…';
+            actualiser();
+            try {
+                const rep = await fetch(`/api/incidents/${id}/diagnosis`, { method: 'POST' });
+                const corps = await rep.json();
+                diagnostics[id] = rep.ok ? corps.diagnosis : `Erreur IA (${corps.error ?? corps.detail ?? rep.status})`;
+            } catch (e) {
+                diagnostics[id] = `Erreur : ${e.message}`;
+            }
+            actualiser();
+        }
+
+        async function resoudre(id) {
+            await fetch(`/api/incidents/${id}/resolve`, { method: 'POST' });
+            actualiser();
+        }
+
+        async function actualiser() {
+            try {
+                const r = await fetch('/api/agent/metrics/latest');
+                if (r.status === 200) {
+                    const m = await r.json();
+                    document.getElementById('mesure').textContent =
+                        `Mémoire : ${m.memoryPercent.toFixed(0)} % | Disque : ${m.diskPercent.toFixed(0)} % (${new Date(m.createdAtUtc).toLocaleTimeString()})`;
+                } else {
+                    document.getElementById('mesure').textContent = `Pas de mesure (code ${r.status})`;
+                }
+
+                const liste = await (await fetch('/api/incidents')).json();
+                document.getElementById('incidents').replaceChildren(...liste.map(i => {
+                    const div = document.createElement('div');
+                    div.className = i.status === 'Open' ? 'card alerte' : 'card';
+                    div.textContent = `${i.title} : ${i.status}`;
+                    if (i.status === 'Open') {
+                        div.append(creerBouton('Résoudre', () => resoudre(i.id)));
+                    }
+                    div.append(creerBouton('Analyser', () => analyser(i.id)));
+                    const texte = document.createElement('p');
+                    texte.textContent = diagnostics[i.id] ?? '';
+                    div.append(texte);
+                    return div;
+                }));
+            } catch (e) {
+                document.getElementById('mesure').textContent = `Erreur : ${e.message}`;
+            }
+        }
+
+        actualiser();
+        setInterval(actualiser, 5000);
+    </script>
+</body>
+</html>

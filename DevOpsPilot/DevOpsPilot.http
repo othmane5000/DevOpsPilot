@@ -1,0 +1,10 @@
+@host = https://localhost:7226
+
+POST {{host}}/api/servers
+Content-Type: application/json
+
+{ "name": "Serveur AtlasShop", "ipAddress": "192.168.1.10" }
+
+###
+
+GET {{host}}/api/servers
